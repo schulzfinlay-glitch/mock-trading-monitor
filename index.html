@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>News bot: live mock desk</title>
+<style>
+:root{
+  --bg:#090b0e; --panel:#10141a; --panel2:#151a22; --line:#212833; --line2:#2c3542;
+  --ink:#e9edf2; --mute:#8d97a6; --dim:#5a6473;
+  --accent:#f5b83d; --accent-ink:#1a1303; --accent-soft:rgba(245,184,61,.12);
+  --up:#3ccf91; --down:#ff6b61;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* the permanent banner */
+.mock{position:sticky;top:0;z-index:20;background:#17120a;border-bottom:1px solid var(--accent);color:var(--accent);
+  font:600 12.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:9px 12px}
+
+.top{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:14px 24px 12px;max-width:1440px;margin:0 auto}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand b{font:700 15px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.brand b i{font-style:normal;color:var(--accent)}
+.brand span{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{display:flex;align-items:center;gap:8px;color:var(--mute);font:12px/1.2 var(--mono);text-align:right}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.live{background:var(--up);box-shadow:0 0 0 0 rgba(60,207,145,.6);animation:pulse 2s infinite}
+.dot.late{background:var(--accent)}
+.dot.dead{background:var(--down)}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(60,207,145,0)}100%{box-shadow:0 0 0 0 rgba(60,207,145,0)}}
+
+main{max-width:1440px;margin:0 auto;padding:0 24px 56px}
+.notice{display:none;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--ink)}
+.notice.on{display:block}
+.notice code{font:12.5px var(--mono);color:var(--accent);word-break:break-all}
+.notice small{display:block;color:var(--mute);margin-top:4px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.pad{padding:16px 18px}
+.eyebrow{font:600 11px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eyebrow em{font-style:normal;color:var(--dim);letter-spacing:.04em;text-transform:none;margin-left:6px}
+
+/* first screen */
+.hero{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:14px}
+.left{display:grid;gap:14px;min-width:0}
+.pair{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+
+.count{display:flex;align-items:baseline;gap:12px;margin:12px 0 14px;white-space:nowrap}
+.count .n{font:700 84px/0.86 var(--sans);letter-spacing:-.045em;color:var(--ink)}
+.count .n.wait,.ret.wait{color:var(--dim);font-weight:400}
+.count .of{font:500 22px/1 var(--sans);color:var(--mute)}
+.count .of b{color:var(--ink);font-weight:600}
+.tape{display:grid;grid-template-columns:repeat(25,1fr);gap:3px}
+.tape i{height:9px;border-radius:2px;background:#1b212b}
+.tape i.queued{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.tape i.open,.tape i.closing{background:var(--accent)}
+.tape i.win{background:var(--up)}
+.tape i.loss{background:var(--down)}
+.tape i.flat{background:var(--mute)}
+.tape i.cancelled,.tape i.rejected{background:#3a4352}
+.sub{color:var(--mute);font-size:12.5px;margin:10px 0 0}
+.sub b{color:var(--ink);font-weight:600}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--dim);font:11px/1.3 var(--mono)}
+.key span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c);box-shadow:var(--s,none);vertical-align:-0.5px}
+
+.versus{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:12px}
+.versus>div+div{border-left:1px solid var(--line);padding-left:18px}
+.who{font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.who::before{content:"";width:14px;height:0;border-top:2px solid var(--accent)}
+.who.bench::before{border-top:2px dashed var(--mute)}
+.ret{font:700 34px/1 var(--sans);letter-spacing:-.03em;margin:10px 0 6px}
+.val{color:var(--mute);font-size:12.5px}
+.edge{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--mute)}
+.edge b{font-weight:600}
+.up{color:var(--up)} .down{color:var(--down)} .zero{color:var(--ink)}
+
+.charthead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px 0}
+.legend{display:flex;gap:14px;color:var(--mute);font:11.5px/1 var(--mono)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:16px;border-top:2px solid var(--accent)}
+.legend span.b::before{border-top:2px dashed var(--mute)}
+.chart{position:relative;height:270px;padding:6px 6px 4px}
+.chart svg{display:block;width:100%;height:100%;overflow:visible}
+.chart text{font:11px var(--mono);fill:var(--dim)}
+.chart .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;text-align:center;padding:0 20px}
+.tip{position:absolute;top:8px;pointer-events:none;background:#0b0e12;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font:11.5px/1.5 var(--mono);color:var(--mute);white-space:nowrap;display:none;z-index:2}
+.tip b{color:var(--ink);font-weight:600}
+
+/* the feed */
+.feedcard{position:relative;min-height:420px}
+.feedin{position:absolute;inset:0;display:flex;flex-direction:column}
+.feedhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px 18px;border-bottom:1px solid var(--line)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden;flex:none}
+.seg button{all:unset;cursor:pointer;padding:5px 10px;font:600 11px/1 var(--mono);letter-spacing:.04em;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.feed{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.feed li{padding:11px 16px 11px 18px;border-bottom:1px solid var(--line);border-left:2px solid transparent}
+.feed li.acted{border-left-color:var(--accent);background:linear-gradient(90deg,var(--accent-soft),transparent 55%)}
+.feed li.new{animation:flash 2.4s ease-out}
+@keyframes flash{0%{background-color:rgba(245,184,61,.28)}100%{background-color:transparent}}
+.meta{display:flex;align-items:center;gap:8px;font:11px/1 var(--mono);color:var(--dim);margin-bottom:6px;white-space:nowrap;overflow:hidden}
+.meta .sym{color:var(--ink);font-weight:600}
+.meta .when{margin-left:auto;flex:none}
+.chip{flex:none;font:700 10px/1 var(--mono);letter-spacing:.08em;padding:3px 6px;border-radius:4px;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
+.chip.order{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.chip.idea_only{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip.wait{color:var(--ink)}
+.hl{display:block;color:var(--ink);font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.feed li.skip .hl{color:#b9c1cd}
+.why{color:var(--mute);font-size:12px;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.none{color:var(--dim);padding:22px 18px;font-size:13px}
+
+/* below the fold */
+h2{font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:30px 0 10px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;border-top:1px solid var(--line)}
+h2 em{font-style:normal;color:var(--dim);letter-spacing:.04em;text-transform:none}
+.models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.model .name{font:600 13px/1 var(--mono);display:flex;align-items:center;gap:8px}
+.model .net{font:700 28px/1 var(--sans);letter-spacing:-.02em;margin:14px 0 3px}
+.model .netl{color:var(--mute);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.stats dt{color:var(--dim);font:10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+.stats dd{margin:0;font-size:15px;font-weight:600}
+.stats dd small{color:var(--mute);font-weight:400;font-size:11.5px}
+.sample{margin-top:14px;font:11.5px/1.4 var(--mono);color:var(--mute)}
+.sample.few{color:var(--accent)}
+
+.scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:600 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:12px 14px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th.r,td.r{text-align:right}
+td.sym{font:600 13px var(--mono)}
+td.wrap{white-space:normal;min-width:240px;max-width:420px;color:#c4cbd6}
+td .small{display:block;color:var(--dim);font:400 11.5px/1.5 var(--sans)}
+.tag{font:600 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--mute)}
+.tag.open,.tag.closing{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tag.win{color:var(--up);box-shadow:inset 0 0 0 1px var(--up)}
+.tag.loss{color:var(--down);box-shadow:inset 0 0 0 1px var(--down)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.bars{list-style:none;margin:0;padding:6px 18px 12px}
+.bars li{padding:9px 0;border-bottom:1px solid var(--line);position:relative}
+.bars li:last-child{border-bottom:0}
+.bars .row{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.bars .row span:first-child{overflow-wrap:anywhere;color:#c4cbd6}
+.bars .row>span:last-child{flex:none;white-space:nowrap}
+.bars .row b{font-weight:600}
+.bars .row small{color:var(--dim);font:11px var(--mono);margin-left:6px}
+.bars .bar{height:3px;border-radius:2px;background:var(--line);margin-top:7px;overflow:hidden}
+.bars .bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.fd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:8px;vertical-align:1px}
+.fd.bad{background:var(--down)}
+.limits{color:var(--mute);font-size:12.5px;margin:0;padding:14px 18px 14px 34px}
+.limits li{margin:3px 0}
+footer{color:var(--dim);font:11.5px/1.6 var(--mono);margin-top:28px;text-align:center}
+
+@media (max-width:1020px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .feedcard{min-height:0}
+  .feedin{position:static}
+  .feed{max-height:460px}
+  .models{grid-template-columns:minmax(0,1fr)}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .two>div{min-width:0}
+}
+@media (max-width:640px){
+  .top{padding:12px 14px 10px;flex-wrap:wrap;gap:6px 12px}
+  .brand span{display:none}
+  main{padding:0 12px 44px}
+  .pair{grid-template-columns:minmax(0,1fr)}
+  .count .n{font-size:72px}
+  .tape{grid-template-columns:repeat(20,1fr)}
+  .ret{font-size:28px}
+  .chart{height:210px}
+  .mock{font-size:11px;letter-spacing:.03em;padding:8px 6px}
+  .stats dd{font-size:14px}
+  h2 em,#read{display:none}
+  .feed{max-height:540px}
+}
+@media (prefers-reduced-motion:reduce){.dot.live,.feed li.new{animation:none}}
+</style>
+</head>
+<body>
+<div class="mock" role="note">Mock account. Pretend money. Not advice.</div>
+<header class="top">
+  <div class="brand"><b>News<i>/</i>bot</b><span>a news-driven model trading pretend money against real prices</span></div>
+  <div class="status" aria-live="polite"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
+</header>
+<main>
+  <div class="notice" id="notice"></div>
+
+  <section class="hero" aria-label="Live overview">
+    <div class="left">
+      <div class="pair">
+        <div class="card pad">
+          <p class="eyebrow">Trades so far</p>
+          <div class="count"><span class="n wait" id="n">–</span><span class="of">of <b id="target">100</b> trades</span></div>
+          <div class="tape" id="tape" aria-hidden="true"></div>
+          <p class="sub" id="tradesub">Waiting for the first export.</p>
+          <div class="key"><span style="--c:transparent;--s:inset 0 0 0 1.5px var(--accent)">queued</span><span style="--c:var(--accent)">open</span><span style="--c:var(--up)">closed, won</span><span style="--c:var(--down)">closed, lost</span><span style="--c:#3a4352">cancelled</span></div>
+        </div>
+        <div class="card pad">
+          <p class="eyebrow">Account against benchmark <em>after costs</em></p>
+          <div class="versus">
+            <div><div class="who">Account</div><div class="ret wait" id="ret">–</div><div class="val" id="val">–</div></div>
+            <div><div class="who bench" id="benchname">Benchmark</div><div class="ret wait" id="bret">–</div><div class="val" id="bval">–</div></div>
+          </div>
+          <div class="edge"><span id="edge">–</span><span id="cash"></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="charthead">
+          <p class="eyebrow">Equity curve <em id="marked"></em></p>
+          <div class="legend"><span>account</span><span class="b" id="legbench">benchmark</span></div>
+        </div>
+        <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+      </div>
+    </div>
+    <div class="card feedcard">
+      <div class="feedin">
+        <div class="feedhead">
+          <p class="eyebrow">Live decisions <em id="read"></em></p>
+          <div class="seg" role="group" aria-label="Which decisions to show">
+            <button type="button" id="fall" aria-pressed="true">All</button>
+            <button type="button" id="facted" aria-pressed="false">Ideas &amp; orders</button>
+          </div>
+        </div>
+        <ul class="feed" id="feed"><li class="none">Waiting for the first export.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <h2>Models <em>rules against judgement against doing nothing clever</em></h2>
+  <div class="models" id="models"></div>
+
+  <h2>Open positions <em id="poscount"></em></h2>
+  <div class="card scroll" id="positions"></div>
+
+  <h2>Every trade <em id="tradecount"></em></h2>
+  <div class="card scroll" id="trades"></div>
+
+  <div class="two">
+    <div>
+      <h2>Why headlines were skipped</h2>
+      <div class="card" id="skips"></div>
+      <h2>Exits and cancellations</h2>
+      <div class="card scroll" id="events"></div>
+    </div>
+    <div>
+      <h2>Feed health <em id="feedsum"></em></h2>
+      <div class="card scroll" id="feeds"></div>
+    </div>
+  </div>
+
+  <h2>Limits of this experiment</h2>
+  <div class="card">
+    <ul class="limits">
+      <li>Every order here is a row in a local file. Nothing on this page places, prepares or recommends a real order.</li>
+      <li id="fewline">Fewer than 30 resolved ideas means no figure on this page means anything.</li>
+      <li>Pretend fills are kinder than real markets: no market impact, no partial fills. Paper results overstate live results.</li>
+      <li>ASX prices arrive about 20 minutes late. The bot is long-only: a negative view is scored as a prediction, with no order.</li>
+    </ul>
+  </div>
+  <footer>Mock account. Pretend money. Not advice. &nbsp;·&nbsp; This page re-reads <span id="srcname">live.json</span> about every five minutes.</footer>
+</main>
+
+<script>
+(function(){
+"use strict";
+var POLL_MS = 60000, LATE_S = 900;
+var q = new URLSearchParams(location.search).get("src") || "";
+var SRC = "https://raw.githubusercontent.com/schulzfinlay-glitch/mock-trading-monitor/data/live.json";      // same folder only
+var $ = function(id){ return document.getElementById(id); };
+var data = null, fetchedAt = 0, fetchError = "", seen = null, feedMode = "all", curve = null;
+$("srcname").textContent = SRC;
+
+/* ---------- small helpers. News text is untrusted: text nodes only, never innerHTML. */
+function h(tag, attrs){
+  var el = document.createElement(tag), i, kids = Array.prototype.slice.call(arguments, 2);
+  for (var k in (attrs || {})) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === "text") el.textContent = attrs[k]; else if (k === "class") el.className = attrs[k]; else el.setAttribute(k, attrs[k]);
+  }
+  for (i = 0; i < kids.length; i++) if (kids[i] != null) el.appendChild(typeof kids[i] === "string" ? document.createTextNode(kids[i]) : kids[i]);
+  return el;
+}
+function safeUrl(u){ return typeof u === "string" && /^https?:\/\//i.test(u) ? u : null; }
+function link(text, url, cls){
+  var u = safeUrl(url);
+  return u ? h("a", {class: cls, href: u, target: "_blank", rel: "noopener noreferrer", text: text}) : h("span", {class: cls, text: text});
+}
+var nf2 = new Intl.NumberFormat("en-AU", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function isNum(v){ return typeof v === "number" && isFinite(v); }
+function money(v, signed){ if (!isNum(v)) return "–"; var s = nf2.format(Math.abs(v)); return (v <= -0.005 ? "−" : signed && v >= 0.005 ? "+" : "") + "A$" + s; }
+function pct(v, places, signed){ if (!isNum(v)) return "–"; var x = (Math.abs(v) * 100).toFixed(places == null ? 2 : places); return (v < 0 && Number(x) !== 0 ? "−" : signed && Number(x) !== 0 ? "+" : signed ? "±" : "") + x + "%"; }
+function price(v){ if (!isNum(v)) return "–"; var a = Math.abs(v); return new Intl.NumberFormat("en-AU", {minimumFractionDigits: a < 10 ? 3 : 2, maximumFractionDigits: a < 1 ? 5 : a < 10 ? 3 : 2}).format(v); }
+function num(v, places){ return isNum(v) ? v.toFixed(places) : "–"; }
+function tone(v){ return !isNum(v) || Math.abs(v) < 0.005 ? "zero" : v > 0 ? "up" : "down"; }
+function tonePct(v){ return !isNum(v) || Math.abs(v) < 0.00005 ? "zero" : v > 0 ? "up" : "down"; }
+function two(n){ return (n < 10 ? "0" : "") + n; }
+function clock(ts, secs){ if (!isNum(ts)) return "–"; var d = new Date(ts * 1000); return two(d.getHours()) + ":" + two(d.getMinutes()) + (secs ? ":" + two(d.getSeconds()) : ""); }
+function stamp(ts){
+  if (!isNum(ts)) return "–";
+  var d = new Date(ts * 1000), now = new Date();
+  var same = d.toDateString() === now.toDateString();
+  return (same ? "" : d.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + " ") + clock(ts);
+}
+function ago(seconds){
+  if (!isNum(seconds)) return "–";
+  var s = Math.max(0, Math.round(seconds));
+  if (s < 90) return s + "s"; if (s < 5400) return Math.round(s / 60) + " min"; if (s < 172800) return Math.round(s / 3600) + " h"; return Math.round(s / 86400) + " d";
+}
+function short(model){ return model === "rules-v1" ? "rules" : model === "claude-judgement-v1" ? "judgement" : (model || "–"); }
+function fill(el, kids){ el.replaceChildren.apply(el, kids.filter(function(k){ return k != null; })); }
+function none(text){ return h("div", {class: "none", text: text}); }
+function table(heads, rows){
+  var tr = h("tr");
+  heads.forEach(function(x){ tr.appendChild(h("th", {class: x[1] || null, text: x[0]})); });
+  var body = h("tbody");
+  rows.forEach(function(r){ var row = h("tr"); r.forEach(function(c){ row.appendChild(c); }); body.appendChild(row); });
+  return h("table", null, h("thead", null, tr), body);
+}
+function td(text, cls){ return h("td", {class: cls || null, text: text}); }
+
+/* ---------- status line */
+function paintStatus(){
+  var dot = $("dot"), st = $("status");
+  if (!data) {
+    dot.className = "dot" + (fetchError ? " dead" : "");
+    st.textContent = fetchError ? "No data: " + SRC + " could not be read" : "Connecting…";
+    return;
+  }
+  var age = Date.now() / 1000 - data.generated_ts;
+  var late = age > LATE_S;
+  dot.className = "dot " + (fetchError ? "dead" : !data.ok || late ? "late" : "live");
+  st.textContent = fetchError ? "Lost contact. Showing data from " + clock(data.generated_ts, true)
+    : (late ? "Export stopped " : "Live · data ") + ago(age) + (late ? " ago" : " old") + " · " + clock(data.generated_ts, true);
+}
+function paintNotice(){
+  var n = $("notice"), kids = [];
+  if (!data && fetchError) kids = [h("b", {text: "Nothing to show yet. "}), "This page reads ", h("code", {text: SRC}), ", and it is not there. Start the exporter in the trading-lab folder: ",
+    h("code", {text: "python3 -m newsbot.export_live --loop 30"}), h("small", {text: "The page will pick it up by itself within 15 seconds. (" + fetchError + ")"})];
+  else if (data && !data.ok) kids = [h("b", {text: "The exporter is running but has nothing to read. "}), h("small", {text: String(data.error || "")})];
+  else if (data && fetchError) kids = [h("b", {text: "Lost contact with the exporter. "}), "The figures below are the last ones received.", h("small", {text: fetchError})];
+  else if (data && data.bot && isNum(data.bot.seconds_since_seen) && data.bot.seconds_since_seen > 1800)
+    kids = [h("b", {text: "The bot looks stopped. "}), "Its last recorded activity was " + ago(data.bot.seconds_since_seen) + " before this export."];
+  n.className = "notice" + (kids.length ? " on" : "");
+  fill(n, kids);
+}
+
+/* ---------- first screen */
+function paintHero(d){
+  var t = d.trades_so_far, a = d.account;
+  $("n").textContent = String(t.count); $("n").className = "n";
+  $("target").textContent = String(t.target);
+  var cells = [], i, states = d.trades.map(function(x){ return x.state === "closed" ? (x.result || "flat") : x.state; });
+  for (i = 0; i < Math.max(t.target, states.length); i++) cells.push(h("i", {class: states[i] || null}));
+  fill($("tape"), cells);
+  fill($("tradesub"), t.count === 0
+    ? ["No trade yet. The bot is reading headlines and waiting for one worth a pretend order."]
+    : [h("b", {text: String(t.filled)}), " filled · ", h("b", {text: String(t.queued)}), " queued · ", h("b", {text: String(t.open)}), " open · ",
+       h("b", {text: String(t.closed)}), " closed (" + t.wins + " won, " + t.losses + " lost)" + (t.cancelled + t.rejected ? " · " + (t.cancelled + t.rejected) + " cancelled" : "")]);
+  var r = $("ret"); r.textContent = pct(a.return, 2, true); r.className = "ret " + tonePct(a.return);
+  $("val").textContent = money(a.value) + " from " + money(a.starting_cash);
+  $("benchname").textContent = (a.benchmark_symbol || "Benchmark") + " held";
+  $("legbench").textContent = (a.benchmark_symbol || "benchmark") + " bought once and held";
+  var b = $("bret"); b.textContent = pct(a.benchmark_return, 2, true); b.className = "ret " + tonePct(a.benchmark_return);
+  $("bval").textContent = isNum(a.benchmark_value) ? money(a.benchmark_value) + (a.benchmark_bought ? "" : " · purchase queued") : "not valued yet";
+  var e = $("edge");
+  if (isNum(a.vs_benchmark)) {
+    var word = Math.abs(a.vs_benchmark) < 0.00005 ? "Level with" : a.vs_benchmark > 0 ? "Ahead of" : "Behind";
+    fill(e, [word + " the benchmark" + (word === "Level with" ? "" : " by "), word === "Level with" ? null :
+      h("b", {class: tonePct(a.vs_benchmark), text: pct(Math.abs(a.vs_benchmark), 2) + " (" + money(Math.abs(a.vs_benchmark_aud)) + ")"})]);
+  } else e.textContent = "Benchmark not valued yet";
+  $("cash").textContent = "Cash " + money(a.cash) + " · in positions " + money(a.positions_value);
+  $("marked").textContent = isNum(a.last_mark_ts) ? "last priced " + stamp(a.last_mark_ts) : "";
+  $("read").textContent = d.news.items + " read";
+}
+
+/* ---------- equity chart (SVG, drawn here) */
+var NS = "http://www.w3.org/2000/svg";
+function s(tag, attrs, text){ var el = document.createElementNS(NS, tag); for (var k in attrs) el.setAttribute(k, attrs[k]); if (text != null) el.textContent = text; return el; }
+function niceStep(range, n){ var raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+function drawChart(d){
+  var box = $("chart"), tip = $("tip");
+  Array.prototype.slice.call(box.querySelectorAll("svg,.empty")).forEach(function(x){ x.remove(); });
+  var start = d && d.ok ? d.account.starting_cash : null;
+  var pts = d && d.ok ? d.equity_curve.filter(function(p){ return isNum(p.equity) && isNum(p.ts); }) : [];
+  if (!pts.length || !start) { box.appendChild(h("div", {class: "empty", text: "The curve starts when the bot first prices the account."})); curve = null; return; }
+  var W = box.clientWidth - 12, H = box.clientHeight - 10, L = 8, R = 62, T = 14, B = 24;
+  var acc = pts.map(function(p){ return p.equity / start - 1; });
+  var ben = pts.map(function(p){ return isNum(p.benchmark) ? p.benchmark / start - 1 : null; });
+  var all = acc.concat(ben.filter(isNum)).concat([0]);
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  var padY = Math.max((hi - lo) * 0.18, 0.0004); lo -= padY; hi += padY;
+  var t0 = pts[0].ts, t1 = pts[pts.length - 1].ts, span = t1 - t0;
+  var X = function(ts){ return span > 0 ? L + (ts - t0) / span * (W - L - R) : L + (W - L - R) / 2; };
+  var Y = function(v){ return T + (hi - v) / (hi - lo) * (H - T - B); };
+  var svg = s("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Account and benchmark return since the start"});
+  var defs = s("defs", {}), g = s("linearGradient", {id: "fillacc", x1: 0, y1: 0, x2: 0, y2: 1});
+  g.appendChild(s("stop", {offset: "0", "stop-color": "#f5b83d", "stop-opacity": ".22"}));
+  g.appendChild(s("stop", {offset: "1", "stop-color": "#f5b83d", "stop-opacity": "0"}));
+  defs.appendChild(g); svg.appendChild(defs);
+  var step = niceStep(hi - lo, 4), dec = step * 100 >= 1 ? 0 : step * 100 >= 0.1 ? 1 : 2, v;
+  for (v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) {
+    var zero = Math.abs(v) < step / 1000;
+    svg.appendChild(s("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: zero ? "#3a4352" : "#1b212b", "stroke-width": 1}));
+    svg.appendChild(s("text", {x: W - R + 8, y: Y(v) + 3.5}, (zero ? "0" : (v > 0 ? "+" : "−") + Math.abs(v * 100).toFixed(dec)) + "%"));
+  }
+  svg.appendChild(s("text", {x: L, y: H - 6}, stamp(t0)));
+  if (span > 0) svg.appendChild(s("text", {x: W - R, y: H - 6, "text-anchor": "end"}, stamp(t1)));
+  function path(vals){ var out = "", pen = false; vals.forEach(function(val, i){ if (!isNum(val)) return; out += (pen ? "L" : "M") + X(pts[i].ts).toFixed(1) + " " + Y(val).toFixed(1); pen = true; }); return out; }
+  var single = !(span > 0);
+  if (!single) {
+    svg.appendChild(s("path", {d: path(acc) + "L" + X(t1).toFixed(1) + " " + Y(lo).toFixed(1) + "L" + X(t0).toFixed(1) + " " + Y(lo).toFixed(1) + "Z", fill: "url(#fillacc)"}));
+    if (ben.some(isNum)) svg.appendChild(s("path", {d: path(ben), fill: "none", stroke: "#8d97a6", "stroke-width": 1.5, "stroke-dasharray": "5 4", "stroke-linejoin": "round"}));
+    svg.appendChild(s("path", {d: path(acc), fill: "none", stroke: "#f5b83d", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  }
+  var lastB = ben[ben.length - 1], lastA = acc[acc.length - 1];
+  if (isNum(lastB)) svg.appendChild(s("circle", {cx: X(t1), cy: Y(lastB), r: 3, fill: "#090b0e", stroke: "#8d97a6", "stroke-width": 1.5}));
+  svg.appendChild(s("circle", {cx: X(t1), cy: Y(lastA), r: 4, fill: "#f5b83d", stroke: "#090b0e", "stroke-width": 2}));
+  var cross = s("line", {y1: T, y2: H - B, stroke: "#5a6473", "stroke-width": 1, visibility: "hidden"});
+  svg.appendChild(cross);
+  box.insertBefore(svg, tip);
+  curve = {pts: pts, acc: acc, ben: ben, X: X, cross: cross, W: W, L: L, R: R};
+  if (single) box.appendChild(h("div", {class: "empty", text: ""}));
+}
+function hover(ev){
+  var tip = $("tip");
+  if (!curve) { tip.style.display = "none"; return; }
+  var box = $("chart").getBoundingClientRect(), x = ev.clientX - box.left - 6, best = 0, gap = Infinity;
+  curve.pts.forEach(function(p, i){ var g = Math.abs(curve.X(p.ts) - x); if (g < gap) { gap = g; best = i; } });
+  var px = curve.X(curve.pts[best].ts);
+  curve.cross.setAttribute("x1", px); curve.cross.setAttribute("x2", px); curve.cross.setAttribute("visibility", "visible");
+  fill(tip, [h("div", {text: stamp(curve.pts[best].ts)}), h("div", null, "account ", h("b", {text: pct(curve.acc[best], 2, true)})),
+             h("div", null, "benchmark ", h("b", {text: pct(curve.ben[best], 2, true)}))]);
+  tip.style.display = "block";
+  var left = px + 18; if (left + tip.offsetWidth > box.width - 8) left = px - tip.offsetWidth - 6;
+  tip.style.left = Math.max(6, left) + "px";
+}
+$("chart").addEventListener("mousemove", hover);
+$("chart").addEventListener("mouseleave", function(){ $("tip").style.display = "none"; if (curve) curve.cross.setAttribute("visibility", "hidden"); });
+
+/* ---------- the live feed */
+var CHIP = {order: "ORDER", idea_only: "IDEA", skip: "SKIP", wait: "WAIT"};
+function paintFeed(d){
+  var list = d[feedMode === "acted" ? "acted" : "decisions"] || [], ul = $("feed"), fresh = seen !== null, kids = [];
+  var nowSeen = new Set(seen || []);
+  list.forEach(function(x){
+    var key = x.id + ":" + x.action, isNew = fresh && !nowSeen.has(key);
+    nowSeen.add(key);
+    var acted = x.action !== "skip";
+    var meta = h("div", {class: "meta"}, h("span", {class: "chip " + x.action, text: CHIP[x.action] || String(x.action).toUpperCase()}),
+      x.symbol ? h("span", {class: "sym", text: x.symbol + (x.direction ? " " + x.direction : "")}) : null,
+      h("span", {text: short(x.model)}), x.publisher ? h("span", {text: "· " + x.publisher}) : null,
+      h("span", {class: "when", text: stamp(x.ts)}));
+    var extra = acted && isNum(x.probability) ? "Stated chance " + pct(x.probability, 1) + (x.outcome ? " · " + x.outcome : "") + ". " : "";
+    kids.push(h("li", {class: (acted ? "acted " : "skip ") + (isNew ? "new" : "")}, meta, link(x.headline || "(no headline)", x.url, "hl"),
+      h("div", {class: "why", title: x.reason || "", text: extra + (x.reason || "")})));
+  });
+  (d.decisions || []).concat(d.acted || []).forEach(function(x){ nowSeen.add(x.id + ":" + x.action); });
+  seen = nowSeen;
+  if (!kids.length) kids = [h("li", {class: "none", text: feedMode === "acted" ? "No idea or order yet. Every headline so far has been skipped; switch to All to see why." : "No decision yet. The bot has not read a headline."})];
+  var top = ul.scrollTop; fill(ul, kids); ul.scrollTop = top;
+}
+function setMode(m){ feedMode = m; $("fall").setAttribute("aria-pressed", String(m === "all")); $("facted").setAttribute("aria-pressed", String(m === "acted")); if (data && data.ok) paintFeed(data); }
+$("fall").addEventListener("click", function(){ setMode("all"); });
+$("facted").addEventListener("click", function(){ setMode("acted"); });
+
+/* ---------- below the fold */
+function stat(label, value, small){ return h("div", null, h("dt", {text: label}), h("dd", null, value, small ? h("small", {text: " " + small}) : null)); }
+function paintModels(d){
+  var kids = d.models.map(function(m){
+    return h("div", {class: "card pad model"},
+      h("div", {class: "name"}, m.model),
+      h("div", {class: "net " + tone(m.net_profit_aud), text: money(m.net_profit_aud, true)}),
+      h("div", {class: "netl", text: "net profit after costs · realised " + money(m.realised_aud, true) + ", unrealised " + money(m.unrealised_aud, true)}),
+      h("dl", {class: "stats"},
+        stat("Ideas", String(m.ideas), m.ideas ? m.open + " open" : ""), stat("Resolved", String(m.resolved)), stat("Hit rate", pct(m.hit_rate, 1), m.resolved ? m.hits + " of " + m.resolved : ""),
+        stat("Brier", num(m.brier, 3), isNum(m.baseline_brier) ? "vs " + num(m.baseline_brier, 3) : ""), stat("Trades", String(m.entry_orders), m.entry_orders ? m.closed_trades + " closed" : ""), stat("Costs", money(m.costs_aud))),
+      h("div", {class: "sample" + (m.too_few ? " few" : ""), text: m.too_few ? "Too few to mean anything: " + m.resolved + " resolved, " + d.ideas.min_sample + " needed." : "n = " + m.resolved + " resolved ideas."}));
+  });
+  var a = d.account, gain = isNum(a.benchmark_value) ? a.benchmark_value - a.starting_cash : null;
+  kids.push(h("div", {class: "card pad model"},
+    h("div", {class: "name"}, (a.benchmark_symbol || "benchmark") + " held"),
+    h("div", {class: "net " + tone(gain), text: money(gain, true)}),
+    h("div", {class: "netl", text: "the yardstick: all the cash in the index, bought once, same costs"}),
+    h("dl", {class: "stats"}, stat("Ideas", "–"), stat("Resolved", "–"), stat("Hit rate", "–"), stat("Brier", "0.250", "always 50%"), stat("Trades", a.benchmark_bought ? "1" : "0", a.benchmark_bought ? "held" : "queued"), stat("Return", pct(a.benchmark_return, 2, true))),
+    h("div", {class: "sample", text: "A model has made money only if it beats this after costs."})));
+  fill($("models"), kids);
+  $("fewline").textContent = "Fewer than " + d.ideas.min_sample + " resolved ideas means no figure on this page means anything. Resolved so far: " + d.ideas.resolved + ".";
+}
+function paintPositions(d){
+  $("poscount").textContent = d.positions.length ? String(d.positions.length) : "";
+  if (!d.positions.length) return fill($("positions"), [none("No open positions. All " + money(d.account.cash) + " of pretend money is in cash.")]);
+  fill($("positions"), [table([["Symbol"], ["Unrealised", "r"], ["Entry", "r"], ["Last", "r"], ["Units", "r"], ["Cost", "r"], ["Value", "r"], ["Model"]], d.positions.map(function(p){
+    var u = td(money(p.unrealised_aud, true), "r " + tone(p.unrealised_aud)); u.appendChild(h("span", {class: "small", text: pct(p.unrealised_pct, 2, true) + (p.stale ? " · stale price" : "")}));
+    var e = td(price(p.entry_price), "r"); e.appendChild(h("span", {class: "small", text: (p.currency || "") + " · " + stamp(p.entry_ts)}));
+    var l = td(price(p.last_price), "r"); l.appendChild(h("span", {class: "small", text: stamp(p.last_price_ts)}));
+    return [td(p.symbol, "sym"), u, e, l, td(isNum(p.qty) ? String(p.qty) : "–", "r"), td(money(p.cost_aud), "r"), td(money(p.value_aud), "r"), td(short(p.model))];
+  }))]);
+}
+var STATE = {open: "open", closing: "exit queued", queued: "entry queued", cancelled: "cancelled", rejected: "rejected"};
+function paintTrades(d){
+  var t = d.trades_so_far;
+  $("tradecount").textContent = t.count + " of " + t.target;
+  if (!d.trades.length) return fill($("trades"), [none("No trade yet. Each pretend order will appear here with what happened to it.")]);
+  fill($("trades"), [table([["Symbol"], ["Outcome"], ["Result", "r"], ["Entry", "r"], ["Exit", "r"], ["Model"], ["Placed"], ["Headline"]], d.trades.slice().reverse().map(function(x){
+    var closed = x.state === "closed", cls = closed ? x.result || "flat" : x.state;
+    var out = h("td", null, h("span", {class: "tag " + cls, text: closed ? (x.result === "win" ? "won" : x.result === "loss" ? "lost" : "flat") : STATE[x.state] || x.state}));
+    if (x.idea_outcome) out.appendChild(h("span", {class: "small", text: "idea: " + x.idea_outcome}));
+    var head = h("td", {class: "wrap"}, link(x.headline || "–", x.url, null));
+    if (x.event_type || x.publisher) head.appendChild(h("span", {class: "small", text: [x.event_type, x.publisher].filter(Boolean).join(" · ")}));
+    var sym = td(x.symbol, "sym"); sym.appendChild(h("span", {class: "small", text: "#" + x.order_id}));
+    return [sym, out, td(closed ? money(x.realised_aud, true) : "–", "r " + (closed ? tone(x.realised_aud) : "")), td(price(x.entry_price), "r"), td(price(x.exit_price), "r"),
+            td(short(x.model)), td(stamp(x.placed_ts)), head];
+  }))]);
+}
+function paintSkips(d){
+  if (!d.skip_reasons.length) return fill($("skips"), [none("Nothing skipped yet.")]);
+  var max = Math.max.apply(null, d.skip_reasons.map(function(x){ return x.n; }));
+  fill($("skips"), [h("ul", {class: "bars"}, ...d.skip_reasons.map(function(x){
+    return h("li", null, h("div", {class: "row"}, h("span", {text: x.reason}), h("span", null, h("b", {text: String(x.n)}), h("small", {text: short(x.model)}))),
+      h("div", {class: "bar"}, h("i", {style: "width:" + Math.max(2, x.n / max * 100).toFixed(1) + "%"})));
+  }))]);
+}
+function paintFeeds(d){
+  var f = d.feed_health;
+  $("feedsum").textContent = d.feeds.length ? f.answering + " of " + f.feeds + " answering" : "";
+  if (!d.feeds.length) return fill($("feeds"), [none("No feed has been asked yet.")]);
+  fill($("feeds"), [table([["Feed"], ["Answered", "r"], ["New", "r"], ["Last asked", "r"]], d.feeds.map(function(x){
+    var name = h("td", null, h("span", {class: "fd" + (x.last_ok ? "" : " bad")}), x.feed);
+    if (!x.last_ok && x.last_error) name.appendChild(h("span", {class: "small", text: x.last_error.slice(0, 120)}));
+    return [name, td(x.ok_runs + " of " + x.runs, "r"), td(String(x.new_items), "r"), td(stamp(x.last_ts), "r")];
+  }))]);
+}
+function paintEvents(d){
+  if (!d.events.length) return fill($("events"), [none("None yet.")]);
+  fill($("events"), [table([["When"], ["Kind"], ["Detail"]], d.events.map(function(x){ return [td(stamp(x.ts)), td(x.kind), td(x.detail, "wrap")]; }))]);
+}
+
+/* ---------- the loop */
+function render(d){
+  paintStatus(); paintNotice();
+  if (!d || !d.ok) return;
+  paintHero(d); drawChart(d); paintFeed(d); paintModels(d); paintPositions(d); paintTrades(d); paintSkips(d); paintFeeds(d); paintEvents(d);
+}
+function emptyShell(){
+  var cells = []; for (var i = 0; i < 100; i++) cells.push(h("i")); fill($("tape"), cells);
+  drawChart(null);
+  ["models", "positions", "trades", "skips", "events", "feeds"].forEach(function(id){ fill($(id), [none("Waiting for the first export.")]); });
+}
+function tick(){
+  return fetch(SRC + "?t=" + Date.now(), {cache: "no-store"})
+    .then(function(r){ if (!r.ok) throw new Error(SRC + " answered HTTP " + r.status); return r.json(); })
+    .then(function(d){ if (!d || typeof d !== "object") throw new Error(SRC + " is not what the page expects"); data = d; fetchedAt = Date.now(); fetchError = ""; })
+    .catch(function(e){ fetchError = String(e && e.message || e); })
+    .then(function(){ try { render(data); } catch (e) { fetchError = "Could not draw the data: " + (e && e.message || e); paintStatus(); paintNotice(); } });
+}
+emptyShell();
+tick();
+setInterval(tick, POLL_MS);
+setInterval(paintStatus, 1000);
+var rz; window.addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(function(){ if (data && data.ok) drawChart(data); }, 120); });
+document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
+})();
+</script>
+</body>
+</html>
