@@ -117,20 +117,28 @@ main{max-width:1440px;margin:0 auto;padding:0 24px 56px}
 .hl{display:block;color:var(--ink);font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
 .feed li.skip .hl{color:#b9c1cd}
 .why{color:var(--mute);font-size:12px;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sig{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}
+.sig span{font:10.5px/1 var(--mono);color:var(--mute);padding:3px 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2)}
+.sig span b{color:var(--dim);font-weight:400;margin-right:4px}
+.fair{margin:10px 0 0;color:var(--dim);font-size:11.5px;line-height:1.45}
+.fair b{color:var(--mute);font-weight:600}
 .none{color:var(--dim);padding:22px 18px;font-size:13px}
 
 /* below the fold */
 h2{font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:30px 0 10px;display:flex;align-items:center;gap:10px}
 h2::after{content:"";flex:1;border-top:1px solid var(--line)}
 h2 em{font-style:normal;color:var(--dim);letter-spacing:.04em;text-transform:none}
-.models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.model .role{color:var(--mute);font-size:12px;margin-top:6px}
+.model .early{margin-top:10px;font:11.5px/1.4 var(--mono);color:var(--mute)}
+.model .early.on{color:var(--accent)}
 .model .name{font:600 13px/1 var(--mono);display:flex;align-items:center;gap:8px}
 .model .net{font:700 28px/1 var(--sans);letter-spacing:-.02em;margin:14px 0 3px}
 .model .netl{color:var(--mute);font-size:12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line)}
 .stats dt{color:var(--dim);font:10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
 .stats dd{margin:0;font-size:15px;font-weight:600}
-.stats dd small{color:var(--mute);font-weight:400;font-size:11.5px}
+.stats dd small{display:block;color:var(--mute);font-weight:400;font-size:11.5px;margin-top:2px}
 .sample{margin-top:14px;font:11.5px/1.4 var(--mono);color:var(--mute)}
 .sample.few{color:var(--accent)}
 
@@ -216,6 +224,7 @@ footer{color:var(--dim);font:11.5px/1.6 var(--mono);margin-top:28px;text-align:c
             <div><div class="who bench" id="benchname">Benchmark</div><div class="ret wait" id="bret">–</div><div class="val" id="bval">–</div></div>
           </div>
           <div class="edge"><span id="edge">–</span><span id="cash"></span></div>
+          <p class="fair" id="fair"></p>
         </div>
       </div>
       <div class="card">
@@ -240,7 +249,7 @@ footer{color:var(--dim);font:11.5px/1.6 var(--mono);margin-top:28px;text-align:c
     </div>
   </section>
 
-  <h2>Models <em>rules against judgement against doing nothing clever</em></h2>
+  <h2>Models <em>one places pretend orders, two are scored beside it, against doing nothing clever</em></h2>
   <div class="models" id="models"></div>
 
   <h2>Open positions <em id="poscount"></em></h2>
@@ -266,7 +275,9 @@ footer{color:var(--dim);font:11.5px/1.6 var(--mono);margin-top:28px;text-align:c
   <div class="card">
     <ul class="limits">
       <li>Every order here is a row in a local file. Nothing on this page places, prepares or recommends a real order.</li>
-      <li id="fewline">Fewer than 30 resolved ideas means no figure on this page means anything.</li>
+      <li id="fewline">Fewer than 30 fully resolved stories means no figure on this page means anything.</li>
+      <li>A hit rate marked early is read before the slow losers arrive: an idea that touches nothing only counts as a miss at its deadline.</li>
+      <li>The benchmark is fully invested from the first day; the bot holds mostly cash. Being ahead of it in a falling market shows nothing about the news model.</li>
       <li>Pretend fills are kinder than real markets: no market impact, no partial fills. Paper results overstate live results.</li>
       <li>ASX prices arrive about 20 minutes late. The bot is long-only: a negative view is scored as a prediction, with no order.</li>
     </ul>
@@ -320,7 +331,7 @@ function ago(seconds){
   var s = Math.max(0, Math.round(seconds));
   if (s < 90) return s + "s"; if (s < 5400) return Math.round(s / 60) + " min"; if (s < 172800) return Math.round(s / 3600) + " h"; return Math.round(s / 86400) + " d";
 }
-function short(model){ return model === "rules-v1" ? "rules" : model === "claude-judgement-v1" ? "judgement" : (model || "–"); }
+function short(model){ return model === "rules-v2" ? "rules v2" : model === "rules-v1" ? "rules v1 shadow" : model === "claude-judgement-v1" ? "judgement" : (model || "–"); }
 function fill(el, kids){ el.replaceChildren.apply(el, kids.filter(function(k){ return k != null; })); }
 function none(text){ return h("div", {class: "none", text: text}); }
 function table(heads, rows){
@@ -348,8 +359,7 @@ function paintStatus(){
 }
 function paintNotice(){
   var n = $("notice"), kids = [];
-  if (!data && fetchError) kids = [h("b", {text: "Nothing to show yet. "}), "This page reads ", h("code", {text: SRC}), ", and it is not there. Start the exporter in the trading-lab folder: ",
-    h("code", {text: "python3 -m newsbot.export_live --loop 30"}), h("small", {text: "The page will pick it up by itself within 15 seconds. (" + fetchError + ")"})];
+  if (!data && fetchError) kids = [h("b", {text: "Nothing to show yet. "}), "The data file ", h("code", {text: SRC}), " has not arrived yet.", h("small", {text: "The page will pick it up by itself. (" + fetchError + ")"})];
   else if (data && !data.ok) kids = [h("b", {text: "The exporter is running but has nothing to read. "}), h("small", {text: String(data.error || "")})];
   else if (data && fetchError) kids = [h("b", {text: "Lost contact with the exporter. "}), "The figures below are the last ones received.", h("small", {text: fetchError})];
   else if (data && data.bot && isNum(data.bot.seconds_since_seen) && data.bot.seconds_since_seen > 1800)
@@ -383,6 +393,8 @@ function paintHero(d){
       h("b", {class: tonePct(a.vs_benchmark), text: pct(Math.abs(a.vs_benchmark), 2) + " (" + money(Math.abs(a.vs_benchmark_aud)) + ")"})]);
   } else e.textContent = "Benchmark not valued yet";
   $("cash").textContent = "Cash " + money(a.cash) + " · in positions " + money(a.positions_value);
+  fill($("fair"), isNum(a.max_invested_share) ? ["The benchmark is 100% invested; the bot at most " + pct(a.max_invested_share, 0) + ". Scaled to the bot's average " + pct(a.avg_invested_share, 1) + " invested, the benchmark would be ",
+    h("b", {text: pct(a.benchmark_return_scaled, 2, true)}), ": a rough like-for-like, not a result."] : []);
   $("marked").textContent = isNum(a.last_mark_ts) ? "last priced " + stamp(a.last_mark_ts) : "";
   $("read").textContent = d.news.items + " read";
 }
@@ -465,8 +477,11 @@ function paintFeed(d){
       h("span", {text: short(x.model)}), x.publisher ? h("span", {text: "· " + x.publisher}) : null,
       h("span", {class: "when", text: stamp(x.ts)}));
     var extra = acted && isNum(x.probability) ? "Stated chance " + pct(x.probability, 1) + (x.outcome ? " · " + x.outcome : "") + ". " : "";
+    var sg = x.signals || {}, tags = [["emotion", sg.emotion], ["crowd", sg.crowd], ["price", sg.pattern], ["", sg.report]].filter(function(t){ return typeof t[1] === "string" && t[1]; });
+    var sig = tags.length ? h("div", {class: "sig"}) : null;
+    tags.forEach(function(t){ sig.appendChild(h("span", null, t[0] ? h("b", {text: t[0]}) : null, t[1])); });
     kids.push(h("li", {class: (acted ? "acted " : "skip ") + (isNew ? "new" : "")}, meta, link(x.headline || "(no headline)", x.url, "hl"),
-      h("div", {class: "why", title: x.reason || "", text: extra + (x.reason || "")})));
+      h("div", {class: "why", title: x.reason || "", text: extra + (x.reason || "")}), sig));
   });
   (d.decisions || []).concat(d.acted || []).forEach(function(x){ nowSeen.add(x.id + ":" + x.action); });
   seen = nowSeen;
@@ -483,22 +498,27 @@ function paintModels(d){
   var kids = d.models.map(function(m){
     return h("div", {class: "card pad model"},
       h("div", {class: "name"}, m.model),
+      h("div", {class: "role", text: m.role_text || ""}),
       h("div", {class: "net " + tone(m.net_profit_aud), text: money(m.net_profit_aud, true)}),
       h("div", {class: "netl", text: "net profit after costs · realised " + money(m.realised_aud, true) + ", unrealised " + money(m.unrealised_aud, true)}),
       h("dl", {class: "stats"},
         stat("Ideas", String(m.ideas), m.ideas ? m.open + " open" : ""), stat("Resolved", String(m.resolved)), stat("Hit rate", pct(m.hit_rate, 1), m.resolved ? m.hits + " of " + m.resolved : ""),
         stat("Brier", num(m.brier, 3), isNum(m.baseline_brier) ? "vs " + num(m.baseline_brier, 3) : ""), stat("Trades", String(m.entry_orders), m.entry_orders ? m.closed_trades + " closed" : ""), stat("Costs", money(m.costs_aud))),
+      h("div", {class: "early" + (m.early ? " on" : ""), text: "Hit rate and Brier: " + (m.figure_note || (m.open + " still open")) + (m.early ? ". Read before the slow losers arrive." : ".")}),
       h("div", {class: "sample" + (m.too_few ? " few" : ""), text: m.too_few ? "Too few to mean anything: " + m.resolved + " resolved, " + d.ideas.min_sample + " needed." : "n = " + m.resolved + " resolved ideas."}));
   });
   var a = d.account, gain = isNum(a.benchmark_value) ? a.benchmark_value - a.starting_cash : null;
   kids.push(h("div", {class: "card pad model"},
     h("div", {class: "name"}, (a.benchmark_symbol || "benchmark") + " held"),
+    h("div", {class: "role", text: "the yardstick, 100% invested"}),
     h("div", {class: "net " + tone(gain), text: money(gain, true)}),
-    h("div", {class: "netl", text: "the yardstick: all the cash in the index, bought once, same costs"}),
+    h("div", {class: "netl", text: "all the cash in the index, bought once, same costs"}),
     h("dl", {class: "stats"}, stat("Ideas", "–"), stat("Resolved", "–"), stat("Hit rate", "–"), stat("Brier", "0.250", "always 50%"), stat("Trades", a.benchmark_bought ? "1" : "0", a.benchmark_bought ? "held" : "queued"), stat("Return", pct(a.benchmark_return, 2, true))),
+    h("div", {class: "early", text: isNum(a.benchmark_return_scaled) ? "Scaled to the bot's " + pct(a.avg_invested_share, 1) + " invested: " + pct(a.benchmark_return_scaled, 2, true) + " (rough, not a result)." : ""}),
     h("div", {class: "sample", text: "A model has made money only if it beats this after costs."})));
   fill($("models"), kids);
-  $("fewline").textContent = "Fewer than " + d.ideas.min_sample + " resolved ideas means no figure on this page means anything. Resolved so far: " + d.ideas.resolved + ".";
+  var st = isNum(d.ideas.stories_resolved) ? d.ideas.stories_resolved : d.ideas.resolved;
+  $("fewline").textContent = "Fewer than " + d.ideas.min_sample + " fully resolved stories means no figure on this page means anything. Resolved so far: " + st + " of " + (isNum(d.ideas.stories) ? d.ideas.stories : d.ideas.total) + " stories. One headline scored by several models counts once.";
 }
 function paintPositions(d){
   $("poscount").textContent = d.positions.length ? String(d.positions.length) : "";
