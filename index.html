@@ -279,7 +279,7 @@ footer{color:var(--dim);font:11.5px/1.6 var(--mono);margin-top:28px;text-align:c
       <li>A hit rate marked early is read before the slow losers arrive: an idea that touches nothing only counts as a miss at its deadline.</li>
       <li>The benchmark is fully invested from the first day; the bot holds mostly cash. Being ahead of it in a falling market shows nothing about the news model.</li>
       <li>Pretend fills are kinder than real markets: no market impact, no partial fills. Paper results overstate live results.</li>
-      <li>ASX prices arrive about 20 minutes late. The bot is long-only: a negative view is scored as a prediction, with no order.</li>
+      <li>ASX prices arrive about 20 minutes late. A negative view may place a pretend short sale: it needs cash cover, and borrowing is charged at 3% a year when it is closed.</li>
     </ul>
   </div>
   <footer>Mock account. Pretend money. Not advice. &nbsp;·&nbsp; This page re-reads <span id="srcname">live.json</span> about every five minutes.</footer>
@@ -527,7 +527,8 @@ function paintPositions(d){
     var u = td(money(p.unrealised_aud, true), "r " + tone(p.unrealised_aud)); u.appendChild(h("span", {class: "small", text: pct(p.unrealised_pct, 2, true) + (p.stale ? " · stale price" : "")}));
     var e = td(price(p.entry_price), "r"); e.appendChild(h("span", {class: "small", text: (p.currency || "") + " · " + stamp(p.entry_ts)}));
     var l = td(price(p.last_price), "r"); l.appendChild(h("span", {class: "small", text: stamp(p.last_price_ts)}));
-    return [td(p.symbol, "sym"), u, e, l, td(isNum(p.qty) ? String(p.qty) : "–", "r"), td(money(p.cost_aud), "r"), td(money(p.value_aud), "r"), td(short(p.model))];
+    var ps = td(p.symbol, "sym"); if (p.qty < 0) ps.appendChild(h("span", {class: "small", text: "short"}));
+    return [ps, u, e, l, td(isNum(p.qty) ? String(p.qty) : "–", "r"), td(money(p.cost_aud), "r"), td(money(p.value_aud), "r"), td(short(p.model))];
   }))]);
 }
 var STATE = {open: "open", closing: "exit queued", queued: "entry queued", cancelled: "cancelled", rejected: "rejected"};
@@ -541,7 +542,7 @@ function paintTrades(d){
     if (x.idea_outcome) out.appendChild(h("span", {class: "small", text: "idea: " + x.idea_outcome}));
     var head = h("td", {class: "wrap"}, link(x.headline || "–", x.url, null));
     if (x.event_type || x.publisher) head.appendChild(h("span", {class: "small", text: [x.event_type, x.publisher].filter(Boolean).join(" · ")}));
-    var sym = td(x.symbol, "sym"); sym.appendChild(h("span", {class: "small", text: "#" + x.order_id}));
+    var sym = td(x.symbol, "sym"); sym.appendChild(h("span", {class: "small", text: "#" + x.order_id + (x.direction === "short" ? " · short" : "")}));
     return [sym, out, td(closed ? money(x.realised_aud, true) : "–", "r " + (closed ? tone(x.realised_aud) : "")), td(price(x.entry_price), "r"), td(price(x.exit_price), "r"),
             td(short(x.model)), td(stamp(x.placed_ts)), head];
   }))]);
